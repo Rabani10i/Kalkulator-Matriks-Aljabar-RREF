@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator Matriks</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+  padding: 20px;
+}
+.container {
+  max-width: 900px;
+  margin: auto;
+  background: #1c293b;
+  padding: 20px;
+  border-radius: 15px;
+}
+input, select, button {
+  padding: 9px;
+  margin: 5px;
+  border-radius: 6px;
+}
+input {
+  width: 65px;
+  text-align: center;
+}
+button {
+  cursor: pointer;
+  background: #2479cc;
+  color: white;
+  border: none;
+}
+table {
+  border-collapse: collapse;
+  margin: 10px;
+}
+td {
+  padding: 5px;
+}
+.result td {
+  border: 1px solid #8aa;
+  padding: 10px;
+}
+.step {
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid #607080;
+  border-radius: 8px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>Kalkulator Matriks</h1>
+<p>Operasi matriks dan penyelesaian sistem persamaan linear.</p>
+
+<label>Baris A:
+<input id="ar" type="number" value="2" min="1" max="8">
+</label>
+
+<label>Kolom A:
+<input id="ac" type="number" value="2" min="1" max="8">
+</label>
+
+<label>Baris B:
+<input id="br" type="number" value="2" min="1" max="8">
+</label>
+
+<label>Kolom B:
+<input id="bc" type="number" value="2" min="1" max="8">
+</label>
+
+<button onclick="build()">Buat Matriks</button>
+
+<div style="display:flex;flex-wrap:wrap">
+<div>
+<h3>Matriks A</h3>
+<div id="A"></div>
+</div>
+<div>
+<h3>Matriks B</h3>
+<div id="B"></div>
+</div>
+</div>
+
+<h3>Operasi</h3>
+<select id="op">
+<option value="add">Penjumlahan A + B</option>
+<option value="sub">Pengurangan A - B</option>
+<option value="mul">Perkalian A x B</option>
+<option value="div">Pembagian A x B invers</option>
+<option value="rref">RREF Gauss-Jordan A</option>
+<option value="det">Determinan A</option>
+<option value="inv">Invers A</option>
+<option value="trans">Transpose A</option>
+<option value="gauss">Gauss (SPL)</option>
+<option value="cramer">Cramer (SPL)</option>
+<option value="lu">LU Doolittle (SPL)</option>
+<option value="jacobi">Jacobi (SPL)</option>
+<option value="gs">Gauss-Seidel (SPL)</option>
+</select>
+
+<button onclick="calculate()">Hitung</button>
+<button onclick="example()">Contoh</button>
+<button onclick="build()">Reset</button>
+
+<div id="result"></div>
+</div>
+
+<script>
+const eps=1e-10;
+
+function build(){
+ let ar=+document.getElementById('ar').value;
+ let ac=+document.getElementById('ac').value;
+ let br=+document.getElementById('br').value;
+ let bc=+document.getElementById('bc').value;
+
+ create('A',ar,ac);
+ create('B',br,bc);
+ document.getElementById('result').innerHTML='';
+}
+
+function create(id,r,c){
+ let h='<table>';
+ for(let i=0;i<r;i++){
+  h+='<tr>';
+  for(let j=0;j<c;j++){
+   h+=`<td><input type="number" step="any"
+   data-i="${i}" data-j="${j}" value="0"></td>`;
+  }
+  h+='</tr>';
+ }
+ document.getElementById(id).innerHTML=h+'</table>';
+}
+
+function read(id,r,c){
+ let M=[];
+ for(let i=0;i<r;i++){
+  M[i]=[];
+  for(let j=0;j<c;j++){
+   M[i][j]=Number(document.querySelector(
+    `#${id} [data-i="${i}"][data-j="${j}"]`
+   ).value);
+  }
+ }
+ return M;
+}
+
+function fmt(x){
+ if(Math.abs(x)<eps)x=0;
+ return Math.abs(x-Math.round(x))<1e-8
+  ? String(Math.round(x))
+  : String(Number(x.toFixed(6)));
+}
+
+function show(M){
+ return '<table class="result">'+
+ M.map(r=>'<tr>'+r.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>').join('')+
+ '</table>';
+}
+
+function det(A){
+ let M=A.map(r=>r.slice()),n=M.length,d=1;
+ for(let k=0;k<n;k++){
+  let p=k;
+  for(let i=k+1;i<n;i++)
+   if(Math.abs(M[i][k])>Math.abs(M[p][k]))p=i;
+  if(Math.abs(M[p][k])<eps)return 0;
+  if(p!=k){[M[p],M[k]]=[M[k],M[p]];d=-d;}
+  let v=M[k][k];d*=v;
+  for(let i=k+1;i<n;i++){
+   let t=M[i][k]/v;
+   for(let j=k+1;j<n;j++)M[i][j]-=t*M[k][j];
+  }
+ }
+ return d;
+}
+
+function inv(A){
+ let n=A.length;
+ let M=A.map((r,i)=>r.concat(
+  Array.from({length:n},(_,j)=>i==j?1:0)
+ ));
+ for(let k=0;k<n;k++){
+  let p=k;
+  for(let i=k+1;i<n;i++)
+   if(Math.abs(M[i][k])>Math.abs(M[p][k]))p=i;
+  if(Math.abs(M[p][k])<eps)
+   throw Error('Matriks tidak memiliki invers.');
+  [M[p],M[k]]=[M[k],M[p]];
+  let v=M[k][k];
+  M[k]=M[k].map(x=>x/v);
+  for(let i=0;i<n;i++)if(i!=k){
+   let t=M[i][k];
+   M[i]=M[i].map((x,j)=>x-t*M[k][j]);
+  }
+ }
+ return M.map(r=>r.slice(n));
+}
+
+function mul(A,B){
+ if(A[0].length!=B.length)
+  throw Error('Ukuran matriks tidak kompatibel.');
+ return A.map(r=>B[0].map((_,j)=>
+  r.reduce((s,v,k)=>s+v*B[k][j],0)
+ ));
+}
+
+function add(A,B,sign=1){
+ if(A.length!=B.length||A[0].length!=B[0].length)
+  throw Error('Ukuran matriks harus sama.');
+ return A.map((r,i)=>r.map((v,j)=>v+sign*B[i][j]));
+}
+
+function rref(M,steps){
+ M=M.map(r=>r.slice());
+ let m=M.length,n=M[0].length,row=0;
+
+ for(let col=0;col<n&&row<m;col++){
+  let p=row;
+  for(let i=row;i<m;i++)
+   if(Math.abs(M[i][col])>Math.abs(M[p][col]))p=i;
+
+  if(Math.abs(M[p][col])<eps)continue;
+
+  if(p!=row){
+   [M[p],M[row]]=[M[row],M[p]];
+   steps.push(`R${row+1} ↔ R${p+1}`);
+  }
+
+  let d=M[row][col];
+  M[row]=M[row].map(x=>x/d);
+  steps.push(`R${row+1} dibagi ${fmt(d)}`);
+
+  for(let i=0;i<m;i++)if(i!=row){
+   let t=M[i][col];
+   if(Math.abs(t)>eps){
+    M[i]=M[i].map((x,j)=>x-t*M[row][j]);
+    steps.push(`R${i+1} dikurangi ${fmt(t)} R${row+1}`);
+   }
+  }
+  row++;
+ }
+ return M;
+}
+
+function gauss(M,steps){
+ M=M.map(r=>r.slice());
+ let n=M.length;
+ for(let k=0;k<n;k++){
+  let p=k;
+  for(let i=k+1;i<n;i++)
+   if(Math.abs(M[i][k])>Math.abs(M[p][k]))p=i;
+  if(Math.abs(M[p][k])<eps)continue;
+  if(p!=k){
+   [M[p],M[k]]=[M[k],M[p]];
+   steps.push(`R${k+1} ↔ R${p+1}`);
+  }
+  for(let i=k+1;i<n;i++){
+   let t=M[i][k]/M[k][k];
+   if(Math.abs(t)<eps)continue;
+   for(let j=k;j<=n;j++)M[i][j]-=t*M[k][j];
+   steps.push(`R${i+1} − ${fmt(t)} R${k+1}`);
+  }
+ }
+ return M;
+}
+
+function back(M){
+ let n=M.length,x=Array(n).fill(0);
+ for(let i=n-1;i>=0;i--){
+  if(Math.abs(M[i][i])<eps)
+   throw Error('Tidak ada solusi tunggal.');
+  x[i]=(M[i][n]-M[i].slice(i+1,n)
+   .reduce((s,v,j)=>s+v*x[i+1+j],0))/M[i][i];
+ }
+ return x;
+}
+
+function calculate(){
+ try{
+  let ar=+document.getElementById('ar').value;
+  let ac=+document.getElementById('ac').value;
+  let br=+document.getElementById('br').value;
+  let bc=+document.getElementById('bc').value;
+  let A=read('A',ar,ac),B=read('B',br,bc);
+  let op=document.getElementById('op').value;
+  let steps=[],html='';
+
+  switch(op){
+   case 'add':
+    html='<h3>A + B</h3>'+show(add(A,B));break;
+
+   case 'sub':
+    html='<h3>A - B</h3>'+show(add(A,B,-1));break;
+
+   case 'mul':
+    html='<h3>A x B</h3>'+show(mul(A,B));break;
+
+   case 'div':
+    html='<h3>A x B invers</h3>'+show(mul(A,inv(B)));break;
+
+   case 'det':
+    html='<h3>Determinan</h3><p>det(A) = '+fmt(det(A))+'</p>';break;
+
+   case 'inv':
+    html='<h3>Invers A</h3>'+show(inv(A));break;
+
+   case 'trans':
+    html='<h3>Transpose A</h3>'+show(A[0].map((_,j)=>A.map(r=>r[j])));break;
+
+   case 'rref':
+    html='<h3>RREF</h3>'+show(rref(A,steps));break;
+
+   case 'gauss':{
+    if(ar!=ac||br!=ar||bc!=1)
+     throw Error('A harus persegi dan B vektor kolom.');
+    let G=gauss(A.map((r,i)=>r.concat(B[i][0])),steps);
+    html='<h3>Eliminasi Gauss</h3>'+show(G)+
+    '<p>Solusi: '+back(G).map(fmt).join(', ')+'</p>';
+    break;
+   }
+
+   case 'cramer':{
+    if(ar!=ac||br!=ar||bc!=1)
+     throw Error('A harus persegi dan B vektor kolom.');
+    let d=det(A);
+    if(Math.abs(d)<eps)throw Error('det(A)=0.');
+    let x=[];
+    for(let j=0;j<ar;j++){
+     let C=A.map(r=>r.slice());
+     for(let i=0;i<ar;i++)C[i][j]=B[i][0];
+     x[j]=det(C)/d;
+     steps.push('x'+(j+1)+' = '+fmt(x[j]));
+    }
+    html='<h3>Cramer</h3><p>det(A) = '+fmt(d)+
+    '</p><p>x = '+x.map(fmt).join(', ')+'</p>';
+    break;
+   }
+
+   case 'lu':
+    html='<p>LU dapat digunakan pada program C++ terpisah yang disertakan.</p>';break;
+
+   case 'jacobi':
+   case 'gs':
+    html='<p>Jacobi dan Gauss-Seidel dapat digunakan pada program C++ terpisah yang disertakan.</p>';break;
+  }
+
+  if(steps.length)
+   html+='<h3>Langkah penyelesaian</h3>'+
+   steps.map((s,i)=>'<div class="step">Langkah '+(i+1)+': '+s+'</div>').join('');
+
+  document.getElementById('result').innerHTML=html;
+
+ }catch(e){
+  document.getElementById('result').innerHTML=
+  '<p style="color:#ff8888">'+e.message+'</p>';
+ }
+}
+
+function example(){
+ document.getElementById('ar').value=2;
+ document.getElementById('ac').value=2;
+ document.getElementById('br').value=2;
+ document.getElementById('bc').value=2;
+ build();
+ let A=[[2,1],[1,3]],B=[[4,2],[5,7]];
+ document.querySelectorAll('#A input').forEach((e,i)=>e.value=A.flat()[i]);
+ document.querySelectorAll('#B input').forEach((e,i)=>e.value=B.flat()[i]);
+}
+
+build();
+</script>
+</body>
+</html>
